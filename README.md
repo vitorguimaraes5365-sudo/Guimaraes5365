@@ -1,0 +1,72 @@
+# CAR7 Veículos — site + painel administrativo
+
+Site da CAR7 Veículos (Sete Lagoas/MG), feito com Next.js 16, TypeScript, Tailwind CSS 4 e SQLite (Drizzle ORM).
+
+- Site público: início, estoque com filtros, página de cada carro, financiamento (simulador), venda seu carro, sobre e contato.
+- Painel em `/admin`: só o administrador logado pode cadastrar, editar, marcar como vendido/reservado ou excluir carros.
+- O estoque é **100% manual**. Não existe importação do Instagram nem cadastro de carro por área pública.
+
+## Instalação (servidor)
+
+Requisitos: Node.js 22 ou mais novo e **disco persistente** (o banco e as fotos ficam na pasta `data/`).
+
+```bash
+npm install
+cp .env.example .env        # edite com os dados reais, SÓ no servidor
+npm run setup               # cria o banco e o administrador (senha provisória)
+npm run build
+npm start                   # porta 3000 (use um proxy HTTPS na frente: Nginx/Caddy)
+```
+
+No primeiro acesso a `/admin`, o painel obriga a trocar a senha provisória. Depois disso, apague `ADMIN_INITIAL_PASSWORD` do `.env`.
+
+Outros comandos:
+
+| Comando | Para quê |
+| --- | --- |
+| `npm run admin:create -- "Nome" email@loja.com` | Cria outro administrador (mostra uma senha provisória uma vez) |
+| `npm run seed:examples` | Cadastra 3 carros de **EXEMPLO** (fictícios) para testar o visual. O painel tem um botão “Apagar exemplos” |
+| `npm run dev` | Ambiente de desenvolvimento |
+
+**Backup:** copie a pasta `data/` (banco `car7.db` + `uploads/`) regularmente.
+
+### Onde hospedar
+
+Funciona em qualquer servidor Node com disco persistente: uma VPS (Hostinger, DigitalOcean, Contabo etc.), Railway ou Render **com volume**.
+Não funciona como está em hospedagem serverless sem disco (Vercel, Netlify): lá seria preciso trocar o SQLite por Postgres e as fotos por armazenamento de objetos. O código já isola essas partes (`src/lib/db`, `src/lib/storage.ts`) para essa troca, se um dia for necessária.
+
+## Como a loja cadastra um carro novo (pelo celular)
+
+1. Abra `seusite.com.br/admin` e entre com e-mail e senha.
+2. Toque em **+ Adicionar**.
+3. Em **Fotos**, toque em “Adicionar fotos” e escolha várias de uma vez. A primeira é a capa; use ← → para mudar a ordem. As fotos são comprimidas automaticamente.
+4. Preencha marca, modelo, versão, anos, preço, km, câmbio e combustível (obrigatórios). Cor, portas, final da placa, opcionais (um por linha) e descrição são opcionais.
+5. Se quiser mostrar uma simulação no anúncio, preencha entrada, nº de parcelas e valor da parcela. Se deixar vazio, não aparece.
+6. Marque **Mostrar em destaque** para o carro aparecer na página inicial.
+7. Toque em **Salvar**. O carro já aparece no site.
+
+Quando vender: na lista de veículos, toque em **Marcar vendido** (sai do estoque ou aparece como “Vendido”, conforme a opção em *Dados da loja*). **Excluir** apaga de vez, inclusive as fotos.
+
+Tudo fica registrado em **Histórico** (quem fez, o quê, data e hora). Os pedidos de avaliação de usados aparecem em **Mensagens**.
+
+## O que falta a loja informar antes de publicar
+
+- [ ] **Número de WhatsApp** (em *Dados da loja*). Enquanto estiver vazio, todos os botões de WhatsApp ligam para o telefone (31) 3151-6819.
+- [ ] **Horário de funcionamento** (em *Dados da loja*). Enquanto estiver vazio, não aparece no site.
+- [ ] **Logo em boa qualidade** (SVG ou PNG transparente). Hoje o logo é provisório em texto, em `src/components/Logo.tsx`. Com o logo, conferir também o tom de laranja em `src/app/globals.css` (`--color-brand`).
+- [ ] **Fotos reais do estoque** e, se quiser, uma foto horizontal para a abertura do site (em *Dados da loja*).
+- [ ] (Opcional) **Taxa de referência do simulador**. Sem ela, o simulador usa 1,99% a.m. e avisa que é ilustrativa.
+- [ ] Domínio e `SITE_URL` no `.env` (necessário para o preview correto ao compartilhar carros no WhatsApp).
+
+## Segurança (resumo)
+
+- Segredos só no `.env` do servidor (fora do Git). No repositório existe apenas `.env.example` com valores falsos.
+- Senhas com hash `scrypt` e salt; nunca em texto puro.
+- Sessão em cookie `httpOnly`/`secure`, expira em 8 horas, botão Sair; o token fica só no cookie (o banco guarda só o hash).
+- Login limitado: 5 falhas por IP ou 10 por conta a cada 15 minutos.
+- Toda alteração (carros, fotos, dados da loja, mensagens) confere no servidor se o usuário é administrador; não depende de esconder botões.
+- Uploads: só imagens, conferindo o conteúdo do arquivo (não só a extensão), limite de 15 MB, metadados removidos (inclui GPS).
+- Formulário público com campo armadilha, tempo mínimo de preenchimento e limite de 5 envios por hora por visitante. Os dados dos clientes só aparecem no painel.
+- `/admin` e `/api` ficam fora dos buscadores (robots.txt + noindex).
+
+Antes de publicar: `git grep -nI -E "senha|password|token|secret" -- ':!*.md'` e confira que não há nenhum valor real.
