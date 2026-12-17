@@ -3,13 +3,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import type { Photo, Vehicle } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/auth";
 import { audit } from "@/lib/audit";
 import { slugify, vehicleTitle } from "@/lib/format";
 import { saveSettings } from "@/lib/settings";
-import { deletePhotoFiles } from "@/lib/storage";
+import { deletePhotoFiles, PHOTO_URL_RE } from "@/lib/storage";
 import { FUELS, STATUS_LABEL, TRANSMISSIONS } from "@/lib/constants";
 import { normalizeWhatsapp } from "@/lib/whatsapp";
 
@@ -21,7 +21,7 @@ const money = z
   .transform((v) => (v ? Number(v.replace(/\D/g, "")) : null))
   .refine((v) => v === null || (Number.isFinite(v) && v <= 50_000_000), "Valor inválido.");
 const year = z.coerce.number({ message: "Ano inválido." }).int().min(1950, "Ano inválido.").max(new Date().getFullYear() + 2, "Ano inválido.");
-const photoUrl = z.string().regex(/^\/uploads\/[\w\-/]+\.(webp|jpg)$/);
+const photoUrl = z.string().max(300).regex(PHOTO_URL_RE);
 
 const VehicleSchema = z
   .object({
@@ -58,11 +58,11 @@ const VehicleSchema = z
   })
   .refine((d) => d.yearModel >= d.yearManufacture && d.yearModel - d.yearManufacture <= 1, { message: "Ano modelo deve ser igual ou 1 a mais que o de fabricação.", path: ["yearModel"] });
 
-function uniqueSlug(base: string, ignoreId?: number) {
+async function uniqueSlug(base: string, ignoreId?: number) {
   let slug = base || "veiculo";
   for (let i = 2; ; i++) {
-    const hit = db.select({ id: schema.vehicles.id }).from(schema.vehicles)
-      .where(ignoreId ? and(eq(schema.vehicles.slug, slug), ne(schema.vehicles.id, ignoreId)) : eq(schema.vehicles.slug, slug)).get();
+    const [hit] = await getDb().select({ id: schema.vehicles.id }).from(schema.vehicles)
+      .where(ignoreId ? and(eq(schema.vehicles.slug, slug), ne(schema.vehicles.id, ignoreId)) : eq(schema.vehicles.slug, slug)).limit(1);
     if (!hit) return slug;
     slug = `${base}-${i}`;
   }
@@ -87,19 +87,19 @@ export async function saveVehicle(_: ActionState, formData: FormData): Promise<A
   const title = `${vehicleTitle(d)} ${d.yearModel}`;
 
   if (id) {
-    const existing = db.select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).get();
+    const [existing] = await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).limit(1);
     if (!existing) return { error: "Veículo não encontrado." };
-    const slug = uniqueSlug(slugify(`${d.brand} ${d.model} ${d.version} ${d.yearModel}`), id);
-    db.update(schema.vehicles).set({ ...values, slug }).where(eq(schema.vehicles.id, id)).run();
+    const slug = await uniqueSlug(slugify(`${d.brand} ${d.model} ${d.version} ${d.yearModel}`), id);
+    await getDb().update(schema.vehicles).set({ ...values, slug }).where(eq(schema.vehicles.id, id));
     const removed = existing.photos.filter((p) => !d.photos.some((n: Photo) => n.url === p.url));
     await deletePhotoFiles(removed);
-    audit(user, "editar", "veiculo", id, `Editou ${title}${existing.status !== d.status ? ` (status: ${STATUS_LABEL[d.status]})` : ""}`);
+    await audit(user, "editar", "veiculo", id, `Editou ${title}${existing.status !== d.status ? ` (status: ${STATUS_LABEL[d.status]})` : ""}`);
     refreshPublic(existing);
     refreshPublic({ slug });
   } else {
-    const slug = uniqueSlug(slugify(`${d.brand} ${d.model} ${d.version} ${d.yearModel}`));
-    const res = db.insert(schema.vehicles).values({ ...values, slug, createdBy: user.name }).returning({ id: schema.vehicles.id }).get();
-    audit(user, "adicionar", "veiculo", res.id, `Adicionou ${title}`);
+    const slug = await uniqueSlug(slugify(`${d.brand} ${d.model} ${d.version} ${d.yearModel}`));
+    const [res] = await getDb().insert(schema.vehicles).values({ ...values, slug, createdBy: user.name }).returning({ id: schema.vehicles.id });
+    await audit(user, "adicionar", "veiculo", res.id, `Adicionou ${title}`);
     refreshPublic();
   }
   redirect("/admin?salvo=1");
@@ -111,42 +111,42 @@ export async function setVehicleStatus(formData: FormData) {
   const user = await requireAdmin();
   const id = idFrom(formData);
   const status = z.enum(["disponivel", "reservado", "vendido"]).parse(formData.get("status"));
-  const v = db.select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).get();
+  const [v] = await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).limit(1);
   if (!v) return;
-  db.update(schema.vehicles).set({ status, updatedAt: new Date(), updatedBy: user.name }).where(eq(schema.vehicles.id, id)).run();
-  audit(user, "status", "veiculo", id, `Marcou ${vehicleTitle(v)} ${v.yearModel} como ${STATUS_LABEL[status]}`);
+  await getDb().update(schema.vehicles).set({ status, updatedAt: new Date(), updatedBy: user.name }).where(eq(schema.vehicles.id, id));
+  await audit(user, "status", "veiculo", id, `Marcou ${vehicleTitle(v)} ${v.yearModel} como ${STATUS_LABEL[status]}`);
   refreshPublic(v);
 }
 
 export async function toggleFeatured(formData: FormData) {
   const user = await requireAdmin();
   const id = idFrom(formData);
-  const v = db.select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).get();
+  const [v] = await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).limit(1);
   if (!v) return;
-  db.update(schema.vehicles).set({ featured: !v.featured, updatedAt: new Date(), updatedBy: user.name }).where(eq(schema.vehicles.id, id)).run();
-  audit(user, "destaque", "veiculo", id, `${v.featured ? "Tirou dos destaques" : "Colocou em destaque"}: ${vehicleTitle(v)}`);
+  await getDb().update(schema.vehicles).set({ featured: !v.featured, updatedAt: new Date(), updatedBy: user.name }).where(eq(schema.vehicles.id, id));
+  await audit(user, "destaque", "veiculo", id, `${v.featured ? "Tirou dos destaques" : "Colocou em destaque"}: ${vehicleTitle(v)}`);
   refreshPublic(v);
 }
 
 export async function deleteVehicle(formData: FormData) {
   const user = await requireAdmin();
   const id = idFrom(formData);
-  const v = db.select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).get();
+  const [v] = await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).limit(1);
   if (!v) return;
-  db.delete(schema.vehicles).where(eq(schema.vehicles.id, id)).run();
+  await getDb().delete(schema.vehicles).where(eq(schema.vehicles.id, id));
   await deletePhotoFiles(v.photos);
-  audit(user, "excluir", "veiculo", id, `Excluiu ${vehicleTitle(v)} ${v.yearModel}`);
+  await audit(user, "excluir", "veiculo", id, `Excluiu ${vehicleTitle(v)} ${v.yearModel}`);
   refreshPublic(v);
   redirect("/admin?excluido=1");
 }
 
 export async function deleteExamples() {
   const user = await requireAdmin();
-  const list = db.select().from(schema.vehicles).where(eq(schema.vehicles.isExample, true)).all();
+  const list = await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.isExample, true));
   if (!list.length) return;
-  db.delete(schema.vehicles).where(eq(schema.vehicles.isExample, true)).run();
+  await getDb().delete(schema.vehicles).where(eq(schema.vehicles.isExample, true));
   for (const v of list) await deletePhotoFiles(v.photos);
-  audit(user, "excluir", "veiculo", null, `Apagou ${list.length} veículo(s) de exemplo`);
+  await audit(user, "excluir", "veiculo", null, `Apagou ${list.length} veículo(s) de exemplo`);
   refreshPublic();
 }
 
@@ -172,8 +172,8 @@ export async function saveSettingsAction(_: ActionState, formData: FormData): Pr
     return { error: "Confira os campos destacados.", errors };
   }
   const d = parsed.data;
-  saveSettings({ ...d, whatsapp: d.whatsapp ? normalizeWhatsapp(d.whatsapp)! : "" });
-  audit(user, "configuracoes", "loja", null, "Atualizou os dados da loja");
+  await saveSettings({ ...d, whatsapp: d.whatsapp ? normalizeWhatsapp(d.whatsapp)! : "" });
+  await audit(user, "configuracoes", "loja", null, "Atualizou os dados da loja");
   revalidatePath("/", "layout");
   return { ok: "Dados salvos." };
 }
@@ -181,14 +181,14 @@ export async function saveSettingsAction(_: ActionState, formData: FormData): Pr
 export async function markLeadRead(formData: FormData) {
   await requireAdmin();
   const id = idFrom(formData);
-  db.update(schema.leads).set({ read: true }).where(eq(schema.leads.id, id)).run();
+  await getDb().update(schema.leads).set({ read: true }).where(eq(schema.leads.id, id));
   revalidatePath("/admin/mensagens");
 }
 
 export async function deleteLead(formData: FormData) {
   const user = await requireAdmin();
   const id = idFrom(formData);
-  db.delete(schema.leads).where(eq(schema.leads.id, id)).run();
-  audit(user, "excluir", "mensagem", id, "Excluiu uma mensagem recebida");
+  await getDb().delete(schema.leads).where(eq(schema.leads.id, id));
+  await audit(user, "excluir", "mensagem", id, "Excluiu uma mensagem recebida");
   revalidatePath("/admin/mensagens");
 }

@@ -1,11 +1,11 @@
 import { count, eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { AdminNav } from "@/components/admin/AdminNav";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAdmin();
-  const [{ c }] = db.select({ c: count() }).from(schema.leads).where(eq(schema.leads.read, false)).all();
+  const [{ c }] = await getDb().select({ c: count() }).from(schema.leads).where(eq(schema.leads.read, false));
   return (
     <>
       <AdminNav name={user.name} unread={c} />

@@ -3,6 +3,7 @@ import { defineConfig } from "drizzle-kit";
 export default defineConfig({
   schema: "./src/lib/db/schema.ts",
   out: "./drizzle",
-  dialect: "sqlite",
-  dbCredentials: { url: process.env.DATABASE_PATH ?? "./data/car7.db" },
+  dialect: "postgresql",
+  // migrações usam a conexão direta (sem pooler) quando disponível
+  dbCredentials: { url: process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL ?? "" },
 });

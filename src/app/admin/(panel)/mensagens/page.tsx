@@ -1,6 +1,6 @@
 import { desc } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { whatsappLink } from "@/lib/whatsapp";
 import { deleteLead, markLeadRead } from "@/app/actions/admin";
@@ -10,7 +10,7 @@ const LABELS: Record<string, string> = { marca: "Marca", modelo: "Modelo", ano: 
 
 export default async function MensagensPage() {
   await requireAdmin();
-  const list = db.select().from(schema.leads).orderBy(desc(schema.leads.createdAt)).limit(300).all();
+  const list = await getDb().select().from(schema.leads).orderBy(desc(schema.leads.createdAt)).limit(300);
   return (
     <div>
       <h1 className="text-2xl font-bold">Mensagens recebidas</h1>

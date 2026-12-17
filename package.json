@@ -11,12 +11,15 @@
     "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
     "seed:examples": "tsx --env-file-if-exists=.env scripts/seed-examples.ts",
     "db:generate": "drizzle-kit generate",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "vercel-build": "tsx scripts/setup.ts && next build"
   },
   "dependencies": {
-    "better-sqlite3": "^13.2.0",
+    "@vercel/blob": "^2.9.0",
+    "@vercel/functions": "^4.0.3",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
@@ -25,8 +28,8 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
@@ -35,5 +38,8 @@
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

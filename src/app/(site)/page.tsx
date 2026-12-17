@@ -9,10 +9,10 @@ import { ArrowIcon, WhatsappIcon } from "@/components/icons";
 import { JsonLd } from "@/components/JsonLd";
 import { dealerJsonLd } from "@/lib/seo";
 
-export default function HomePage() {
-  const s = getSettings();
-  const all = publicVehicles();
-  const featured = featuredVehicles(6);
+export default async function HomePage() {
+  const s = await getSettings();
+  const all = await publicVehicles();
+  const featured = await featuredVehicles(6);
   const showcase = featured.length ? featured : all.filter((v) => v.status !== "vendido").slice(0, 6);
   const brands = [...new Set(all.map((v) => v.brand))].sort();
   const hasWa = !!normalizeWhatsapp(s.whatsapp);

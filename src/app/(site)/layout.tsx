@@ -6,8 +6,8 @@ import { contactLink, normalizeWhatsapp } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
 
-export default function SiteLayout({ children }: { children: React.ReactNode }) {
-  const s = getSettings();
+export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+  const s = await getSettings();
   const href = contactLink(s, "Olá, CAR7! Vim pelo site e gostaria de atendimento.");
   const hasWa = !!normalizeWhatsapp(s.whatsapp);
   return (

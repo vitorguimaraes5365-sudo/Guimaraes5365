@@ -1,11 +1,11 @@
 import { desc } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 
 export default async function HistoricoPage() {
   await requireAdmin();
-  const list = db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.createdAt), desc(schema.auditLog.id)).limit(300).all();
+  const list = await getDb().select().from(schema.auditLog).orderBy(desc(schema.auditLog.createdAt), desc(schema.auditLog.id)).limit(300);
   return (
     <div>
       <h1 className="text-2xl font-bold">Histórico de alterações</h1>

@@ -6,7 +6,7 @@ import { getVehicleBySlug, similarVehicles } from "@/lib/vehicles";
 import { contactLink, normalizeWhatsapp } from "@/lib/whatsapp";
 import { formatBRL, formatKm, formatYear, vehicleTitle } from "@/lib/format";
 import { interestMessage } from "@/lib/messages";
-import { siteUrl } from "@/lib/seo";
+import { absoluteUrl, siteUrl } from "@/lib/seo";
 import { Gallery } from "@/components/Gallery";
 import { VehicleGrid } from "@/components/VehicleGrid";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -16,7 +16,7 @@ import { WhatsappIcon } from "@/components/icons";
 type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const v = getVehicleBySlug((await params).slug);
+  const v = await getVehicleBySlug((await params).slug);
   if (!v) return { title: "Veículo não encontrado" };
   const title = `${vehicleTitle(v)} ${formatYear(v.yearManufacture, v.yearModel)} - ${formatBRL(v.price)}`;
   const description = `${vehicleTitle(v)} ${v.yearModel}, ${formatKm(v.km)}, ${v.transmission}, ${v.fuel}. ${formatBRL(v.price)} na CAR7 Veículos, Sete Lagoas/MG.`;
@@ -33,14 +33,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function VehiclePage({ params }: Props) {
-  const v = getVehicleBySlug((await params).slug);
+  const v = await getVehicleBySlug((await params).slug);
   if (!v) notFound();
-  const s = getSettings();
+  const s = await getSettings();
   const title = vehicleTitle(v);
   const sold = v.status === "vendido";
   const hasWa = !!normalizeWhatsapp(s.whatsapp);
   const wa = contactLink(s, interestMessage(v, siteUrl()));
-  const similar = similarVehicles(v);
+  const similar = await similarVehicles(v);
 
   const specs: [string, string | null][] = [
     ["Ano", formatYear(v.yearManufacture, v.yearModel)],
@@ -68,7 +68,7 @@ export default async function VehiclePage({ params }: Props) {
           fuelType: v.fuel,
           color: v.color || undefined,
           numberOfDoors: v.doors || undefined,
-          image: v.photos.map((p) => siteUrl() + p.url),
+          image: v.photos.map((p) => absoluteUrl(p.url)),
           offers: {
             "@type": "Offer",
             price: v.price,

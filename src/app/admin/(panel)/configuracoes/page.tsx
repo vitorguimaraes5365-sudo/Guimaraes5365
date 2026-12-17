@@ -11,7 +11,7 @@ export default async function ConfigPage() {
         <h1 className="text-2xl font-bold">Dados da loja</h1>
         <Link href="/admin/senha" className="text-sm font-semibold underline-offset-4 hover:underline">Trocar minha senha</Link>
       </div>
-      <SettingsForm s={getSettings()} />
+      <SettingsForm s={await getSettings()} />
     </div>
   );
 }

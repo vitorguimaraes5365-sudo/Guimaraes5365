@@ -3,7 +3,7 @@
  * Eles aparecem com o selo "Exemplo" e podem ser apagados no painel com um clique.
  * Uso: npm run seed:examples
  */
-import { getDb } from "../src/lib/db/client";
+import { getDb, closeDb } from "../src/lib/db/client";
 import { vehicles, type NewVehicle } from "../src/lib/db/schema";
 
 const base = { isExample: true, createdBy: "exemplo", updatedBy: "exemplo", description: "Anúncio de EXEMPLO para teste do site. Não é um veículo real do estoque." } as const;
@@ -13,6 +13,11 @@ const list: NewVehicle[] = [
   { ...base, slug: "exemplo-suv-1-3-turbo-2023", brand: "Exemplo", model: "SUV", version: "1.3 Turbo", yearManufacture: 2023, yearModel: 2024, price: 129900, km: 15000, transmission: "Automático", fuel: "Flex", color: "Cinza", doors: 4, options: ["Teto solar", "Bancos de couro", "Piloto automático"], featured: true },
 ];
 
-const db = getDb();
-for (const v of list) db.insert(vehicles).values(v).onConflictDoNothing().run();
-console.log(`✔ ${list.length} veículos de exemplo cadastrados (marcados como EXEMPLO).`);
+async function main() {
+  const db = getDb();
+  for (const v of list) await db.insert(vehicles).values(v).onConflictDoNothing();
+  console.log(`✔ ${list.length} veículos de exemplo cadastrados (marcados como EXEMPLO).`);
+  await closeDb();
+}
+
+main();

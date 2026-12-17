@@ -5,7 +5,7 @@
  */
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { getDb } from "../src/lib/db/client";
+import { getDb, closeDb } from "../src/lib/db/client";
 import { users } from "../src/lib/db/schema";
 import { hashPassword } from "../src/lib/password";
 
@@ -17,13 +17,15 @@ async function main() {
     process.exit(1);
   }
   const db = getDb();
-  if (db.select().from(users).where(eq(users.email, email)).get()) {
+  if ((await db.select().from(users).where(eq(users.email, email)).limit(1)).length) {
     console.error("✖ Já existe um usuário com esse e-mail.");
+    await closeDb();
     process.exit(1);
   }
   const temp = randomBytes(9).toString("base64url") + "7a";
-  db.insert(users).values({ name, email, passwordHash: await hashPassword(temp), mustChangePassword: true }).run();
+  db.insert(users).values({ name, email, passwordHash: await hashPassword(temp), mustChangePassword: true });
   console.log(`✔ Administrador criado: ${email}\n  Senha provisória (mostrada só agora): ${temp}`);
+  await closeDb();
 }
 
 main();

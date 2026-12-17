@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { desc } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { formatBRL, formatDateTime, formatKm, formatYear } from "@/lib/format";
 import { STATUS_LABEL, type VehicleStatus } from "@/lib/constants";
 import { deleteExamples, deleteVehicle, setVehicleStatus, toggleFeatured } from "@/app/actions/admin";
@@ -19,7 +19,7 @@ const TABS: { v: string; l: string }[] = [
 export default async function AdminHome({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireAdmin();
   const sp = await searchParams;
-  const all = db.select().from(schema.vehicles).orderBy(desc(schema.vehicles.updatedAt)).all();
+  const all = await getDb().select().from(schema.vehicles).orderBy(desc(schema.vehicles.updatedAt));
   const tab = TABS.some((t) => t.v === sp.status) ? sp.status ?? "" : "";
   const list = tab ? all.filter((v) => v.status === tab) : all;
   const examples = all.filter((v) => v.isExample).length;

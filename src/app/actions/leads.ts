@@ -1,6 +1,6 @@
 "use server";
 import { z } from "zod";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { clientKey } from "@/lib/request";
 import { countAttempts, recordAttempt } from "@/lib/rate-limit";
 import { getSettings } from "@/lib/settings";
@@ -35,7 +35,7 @@ export async function submitEvaluation(_: LeadState, formData: FormData): Promis
   if (!startedAt || Date.now() - startedAt < 3000) return { ok: false, message: "Confira os dados e envie novamente." };
   // Anti-spam 3: limite por visitante
   const key = await clientKey();
-  if (countAttempts("lead", key, 3600_000, false) >= 5) return { ok: false, message: "Muitos envios em pouco tempo. Tente mais tarde ou ligue para a loja." };
+  if ((await countAttempts("lead", key, 3600_000, false)) >= 5) return { ok: false, message: "Muitos envios em pouco tempo. Tente mais tarde ou ligue para a loja." };
 
   const parsed = LeadSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
@@ -44,18 +44,17 @@ export async function submitEvaluation(_: LeadState, formData: FormData): Promis
     return { ok: false, errors, message: "Confira os campos destacados." };
   }
   const d = parsed.data;
-  recordAttempt("lead", key, true);
+  await recordAttempt("lead", key, true);
 
-  db.insert(schema.leads)
+  await getDb().insert(schema.leads)
     .values({
       type: "avaliacao",
       name: d.nome,
       phone: d.whatsapp,
       data: { marca: d.marca, modelo: d.modelo, ano: String(d.ano), km: String(d.km), cidade: d.cidade, observacoes: d.observacoes },
-    })
-    .run();
+    });
 
-  const s = getSettings();
+  const s = await getSettings();
   const msg = [
     "Olá, CAR7! Quero uma avaliação do meu carro:",
     `Nome: ${d.nome}`,

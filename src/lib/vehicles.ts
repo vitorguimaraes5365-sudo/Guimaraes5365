@@ -1,6 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { desc, eq, ne } from "drizzle-orm";
-import { db, schema } from "./db";
+import { getDb, schema } from "./db";
 import type { Vehicle } from "./db/schema";
 import { getSettings } from "./settings";
 
@@ -18,18 +19,16 @@ export type StockFilters = {
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Veículos visíveis ao público, respeitando a opção da loja para carros vendidos. */
-export function publicVehicles(): Vehicle[] {
-  const { soldDisplay } = getSettings();
-  const q = db.select().from(schema.vehicles);
-  const rows = (soldDisplay === "show" ? q : q.where(ne(schema.vehicles.status, "vendido")))
-    .orderBy(desc(schema.vehicles.createdAt))
-    .all();
+export async function publicVehicles(): Promise<Vehicle[]> {
+  const { soldDisplay } = await getSettings();
+  const q = getDb().select().from(schema.vehicles);
+  const rows = await (soldDisplay === "show" ? q : q.where(ne(schema.vehicles.status, "vendido"))).orderBy(desc(schema.vehicles.createdAt));
   // vendidos sempre por último
   return rows.sort((a, b) => Number(a.status === "vendido") - Number(b.status === "vendido"));
 }
 
-export function featuredVehicles(limit = 6) {
-  return publicVehicles().filter((v) => v.featured && v.status !== "vendido").slice(0, limit);
+export async function featuredVehicles(limit = 6) {
+  return (await publicVehicles()).filter((v) => v.featured && v.status !== "vendido").slice(0, limit);
 }
 
 export function filterVehicles(list: Vehicle[], f: StockFilters) {
@@ -58,12 +57,13 @@ export function filterVehicles(list: Vehicle[], f: StockFilters) {
   return out;
 }
 
-export function getVehicleBySlug(slug: string) {
-  return db.select().from(schema.vehicles).where(eq(schema.vehicles.slug, slug)).get() ?? null;
-}
+export const getVehicleBySlug = cache(async (slug: string) => {
+  const [v] = await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.slug, slug)).limit(1);
+  return v ?? null;
+});
 
-export function similarVehicles(v: Vehicle, limit = 3) {
-  return publicVehicles()
+export async function similarVehicles(v: Vehicle, limit = 3) {
+  return (await publicVehicles())
     .filter((o) => o.id !== v.id && o.status !== "vendido")
     .map((o) => ({ o, score: (o.brand === v.brand ? 2 : 0) + (Math.abs(o.price - v.price) < v.price * 0.25 ? 2 : 0) + (o.transmission === v.transmission ? 1 : 0) }))
     .sort((a, b) => b.score - a.score)

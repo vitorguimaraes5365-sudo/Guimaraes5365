@@ -1,14 +1,14 @@
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { requireAdmin } from "@/lib/auth";
-import { db, schema } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { formatDateTime } from "@/lib/format";
 import { VehicleForm } from "@/components/admin/VehicleForm";
 
 export default async function EditarVeiculo({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const id = Number((await params).id);
-  const v = Number.isInteger(id) ? db.select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).get() : undefined;
+  const v = Number.isInteger(id) ? (await getDb().select().from(schema.vehicles).where(eq(schema.vehicles.id, id)).limit(1))[0] : undefined;
   if (!v) notFound();
   return (
     <div>

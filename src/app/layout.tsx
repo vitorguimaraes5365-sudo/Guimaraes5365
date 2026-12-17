@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { siteUrl } from "@/lib/seo";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl()),
   title: { default: "CAR7 Veículos | Carros novos e seminovos em Sete Lagoas", template: "%s | CAR7 Veículos" },
   description:
     "CAR7 Veículos: compra, venda e troca de carros novos e seminovos em Sete Lagoas/MG. Financiamento e avaliação do seu usado na troca.",

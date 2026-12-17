@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default async function FinanciamentoPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
-  const s = getSettings();
+  const s = await getSettings();
   const valor = Number(typeof sp.valor === "string" ? sp.valor.replace(/\D/g, "") : 0) || undefined;
   const veiculo = typeof sp.veiculo === "string" ? sp.veiculo.slice(0, 120) : undefined;
   const officialRate = Number(s.financeRate.replace(",", "."));

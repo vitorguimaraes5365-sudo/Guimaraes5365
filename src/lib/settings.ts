@@ -1,5 +1,6 @@
 import "server-only";
-import { db, schema } from "./db";
+import { getDb, schema } from "./db";
+import { cache } from "react";
 
 export type StoreSettings = {
   whatsapp: string;
@@ -27,20 +28,20 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   heroImage: "",
 };
 
-export function getSettings(): StoreSettings {
-  const rows = db.select().from(schema.settings).all();
+/** Lido uma vez por requisição. */
+export const getSettings = cache(async (): Promise<StoreSettings> => {
+  const rows = await getDb().select().from(schema.settings);
   const out: Record<string, string> = { ...DEFAULT_SETTINGS };
   for (const r of rows) if (r.key in DEFAULT_SETTINGS) out[r.key] = r.value;
   return out as StoreSettings;
-}
+});
 
-export function saveSettings(values: Partial<StoreSettings>) {
+export async function saveSettings(values: Partial<StoreSettings>) {
   for (const [key, value] of Object.entries(values)) {
     if (!(key in DEFAULT_SETTINGS) || value === undefined) continue;
-    db.insert(schema.settings)
+    await getDb().insert(schema.settings)
       .values({ key, value: String(value) })
-      .onConflictDoUpdate({ target: schema.settings.key, set: { value: String(value) } })
-      .run();
+      .onConflictDoUpdate({ target: schema.settings.key, set: { value: String(value) } });
   }
 }
 

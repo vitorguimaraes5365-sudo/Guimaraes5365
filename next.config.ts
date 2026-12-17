@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
   // Estoque vem do banco em tempo real: usamos o modelo de renderização dinâmica clássico.
   cacheComponents: false,
   poweredByHeader: false,
-  serverExternalPackages: ["better-sqlite3", "sharp"],
+  serverExternalPackages: ["sharp"],
   turbopack: {
     rules: {
       "*.css": {

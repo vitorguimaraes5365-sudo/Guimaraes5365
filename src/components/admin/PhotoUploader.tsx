@@ -6,14 +6,21 @@ import type { Photo } from "@/lib/db/schema";
 async function compress(file: File): Promise<Blob> {
   try {
     const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bmp.width * scale);
-    canvas.height = Math.round(bmp.height * scale);
-    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    // tenta tamanhos/qualidades menores até caber no limite de envio (4 MB)
+    for (const [side, q] of [[2000, 0.86], [1800, 0.78], [1400, 0.7]] as const) {
+      const scale = Math.min(1, side / Math.max(bmp.width, bmp.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bmp.width * scale);
+      canvas.height = Math.round(bmp.height * scale);
+      canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+      if (blob && blob.size < 3.8 * 1024 * 1024) {
+        bmp.close();
+        return blob;
+      }
+    }
     bmp.close();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.86));
-    return blob ?? file;
+    return file;
   } catch {
     return file; // o servidor valida e comprime de qualquer forma
   }

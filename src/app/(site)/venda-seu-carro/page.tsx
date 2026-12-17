@@ -11,8 +11,8 @@ export const metadata: Metadata = {
 
 const renderedAt = () => Date.now();
 
-export default function VendaPage() {
-  const s = getSettings();
+export default async function VendaPage() {
+  const s = await getSettings();
   return (
     <div className="container-x grid gap-14 py-14 sm:py-20 lg:grid-cols-[1fr_1.3fr]">
       <div>

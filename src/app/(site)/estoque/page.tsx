@@ -22,8 +22,8 @@ const num = (v: string | string[] | undefined) => {
 
 export default async function EstoquePage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const s = getSettings();
-  const all = publicVehicles();
+  const s = await getSettings();
+  const all = await publicVehicles();
   const f: StockFilters = {
     q: str(sp.q) || undefined,
     marca: str(sp.marca) || undefined,

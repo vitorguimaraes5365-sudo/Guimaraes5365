@@ -2,7 +2,13 @@ import type { StoreSettings } from "./settings";
 import { normalizeWhatsapp } from "./whatsapp";
 
 export function siteUrl() {
-  return (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return (process.env.SITE_URL || (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
+}
+
+/** Converte "/uploads/..." em endereço completo; URLs do Blob já são completas. */
+export function absoluteUrl(u: string) {
+  return u.startsWith("http") ? u : siteUrl() + u;
 }
 
 export function dealerJsonLd(s: StoreSettings) {

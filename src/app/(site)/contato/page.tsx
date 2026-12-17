@@ -11,8 +11,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/contato" },
 };
 
-export default function ContatoPage() {
-  const s = getSettings();
+export default async function ContatoPage() {
+  const s = await getSettings();
   const wa = whatsappLink(s.whatsapp, "Olá, CAR7! Vim pelo site.");
   const addr = fullAddress(s);
   const mapSrc = `https://maps.google.com/maps?q=${encodeURIComponent(addr)}&z=16&output=embed`;

@@ -10,8 +10,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/sobre" },
 };
 
-export default function SobrePage() {
-  const s = getSettings();
+export default async function SobrePage() {
+  const s = await getSettings();
   const hasWa = !!normalizeWhatsapp(s.whatsapp);
   const wa = contactLink(s, "Olá, CAR7! Vim pelo site.");
   const items = [
