@@ -43,3 +43,5 @@ next-env.d.ts
 # dados locais (banco e fotos enviadas)
 /data/
 !.env.example
+/ACESSO-PAINEL.txt
+.env.local
