@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 import { Pool } from "pg";
-import { count } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { users } from "../src/lib/db/schema";
@@ -25,19 +25,24 @@ async function main() {
     console.log("✔ Banco de dados atualizado.");
 
     const [{ c }] = await db.select({ c: count() }).from(users);
-    if (c > 0) {
-      console.log(`✔ Já existe(m) ${c} administrador(es).`);
-      return;
-    }
     const name = process.env.ADMIN_NAME?.trim() || "Administrador";
     const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
     const pw = process.env.ADMIN_INITIAL_PASSWORD;
-    if (!email || !pw || pw.length < 10) {
-      console.warn("⚠ Nenhum administrador criado: defina ADMIN_EMAIL e ADMIN_INITIAL_PASSWORD (mín. 10 caracteres) e rode de novo / faça novo deploy.");
+    if (!email || !pw) {
+      console.log(`✔ ${c} administrador(es) cadastrado(s). (ADMIN_EMAIL/ADMIN_INITIAL_PASSWORD não definidos: nada a criar.)`);
+      return;
+    }
+    const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+    if (existing) {
+      console.log(`✔ Administrador ${email} já existe (${c} no total). A senha não foi alterada.`);
+      return;
+    }
+    if (pw.length < 10) {
+      console.warn("⚠ ADMIN_INITIAL_PASSWORD precisa ter pelo menos 10 caracteres. Administrador não criado.");
       return;
     }
     await db.insert(users).values({ name, email, passwordHash: await hashPassword(pw), mustChangePassword: true });
-    console.log(`✔ Administrador criado: ${email}`);
+    console.log(`✔ Administrador criado: ${email} (${c + 1} no total)`);
     console.log("  A troca da senha provisória será exigida no primeiro acesso. Depois, apague ADMIN_INITIAL_PASSWORD.");
   } finally {
     await pool.end();

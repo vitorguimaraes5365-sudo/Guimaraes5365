@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+data
+ACESSO-PAINEL.txt
+node_modules
+.next
